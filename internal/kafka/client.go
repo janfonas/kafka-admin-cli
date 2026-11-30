@@ -8,15 +8,12 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/twmb/franz-go/pkg/kadm"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"github.com/twmb/franz-go/pkg/kmsg"
-	"github.com/twmb/franz-go/pkg/sasl"
-	"github.com/twmb/franz-go/pkg/sasl/plain"
 )
 
 // kafkaClient defines the interface for Kafka client operations.
@@ -72,22 +69,9 @@ func WithQuiet() ClientOption {
 }
 
 func NewClient(brokers []string, username, password, caCertPath, saslMechanism string, insecure bool, opts ...ClientOption) (*Client, error) {
-	var saslOption kgo.Opt
-
-	if err := validateSASLMechanism(saslMechanism); err != nil {
-		return nil, err
-	}
-
 	auth, err := configureSASL(username, password, saslMechanism)
 	if err != nil {
 		return nil, err
-	}
-
-	switch strings.ToUpper(saslMechanism) {
-	case "SCRAM-SHA-512":
-		saslOption = kgo.SASL(auth.(sasl.Mechanism))
-	case "PLAIN":
-		saslOption = kgo.SASL(auth.(plain.Auth).AsMechanism())
 	}
 
 	seeds := make([]string, len(brokers))
@@ -135,7 +119,7 @@ func NewClient(brokers []string, username, password, caCertPath, saslMechanism s
 
 	kgoOpts := []kgo.Opt{
 		kgo.SeedBrokers(seeds...),
-		saslOption,
+		kgo.SASL(auth),
 		kgo.Dialer(dialer),
 		kgo.RequestTimeoutOverhead(time.Second * 5),
 		kgo.MetadataMinAge(time.Second * 5),

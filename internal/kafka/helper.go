@@ -1,11 +1,11 @@
 package kafka
 
 import (
-	"context"
 	"fmt"
 	"net/url"
 	"strings"
 
+	"github.com/twmb/franz-go/pkg/sasl"
 	"github.com/twmb/franz-go/pkg/sasl/plain"
 	"github.com/twmb/franz-go/pkg/sasl/scram"
 )
@@ -33,20 +33,18 @@ func parseURL(broker string) (string, error) {
 	return fmt.Sprintf("%s:%s", hostname, u.Port()), nil
 }
 
-// validateSASLMechanism Validates if the provided SASL mechanism is supported.
-// Currently supports SCRAM-SHA-512 and PLAIN authentication mechanisms.
-func validateSASLMechanism(mechanism string) error {
+// configureSASL builds a SCRAM-SHA-512 or PLAIN mechanism with the supplied credentials.
+func configureSASL(username, password, mechanism string) (sasl.Mechanism, error) {
+	var auth sasl.Mechanism
 	switch mechanism {
-	case "SCRAM-SHA-512", "PLAIN":
-		return nil
+	case "SCRAM-SHA-512":
+		auth = scram.Auth{User: username, Pass: password}.AsSha512Mechanism()
+	case "PLAIN":
+		auth = plain.Auth{User: username, Pass: password}.AsMechanism()
 	default:
-		return fmt.Errorf("unsupported SASL mechanism: %s", mechanism)
+		return nil, fmt.Errorf("unsupported SASL mechanism: %s", mechanism)
 	}
-}
 
-// configureSASL Creates a SASL authentication mechanism based on the provided credentials.
-// Returns either a SCRAM-SHA-512 or PLAIN authenticator depending on the mechanism parameter.
-func configureSASL(username, password, mechanism string) (interface{}, error) {
 	if username == "" {
 		return nil, fmt.Errorf("username is required")
 	}
@@ -54,20 +52,5 @@ func configureSASL(username, password, mechanism string) (interface{}, error) {
 		return nil, fmt.Errorf("password is required")
 	}
 
-	switch mechanism {
-	case "SCRAM-SHA-512":
-		return scram.Sha512(func(ctx context.Context) (scram.Auth, error) {
-			return scram.Auth{
-				User: username,
-				Pass: password,
-			}, nil
-		}), nil
-	case "PLAIN":
-		return plain.Auth{
-			User: username,
-			Pass: password,
-		}, nil
-	default:
-		return nil, fmt.Errorf("unsupported SASL mechanism: %s", mechanism)
-	}
+	return auth, nil
 }

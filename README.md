@@ -156,7 +156,8 @@ kac completion powershell | Out-String | Invoke-Expression
 All connections currently require TLS and SASL credentials. Plaintext listeners,
 unauthenticated connections, SASL/SCRAM-SHA-256, and mutual TLS (client certificate)
 authentication are not supported. `--insecure` skips server certificate
-verification; it does not disable TLS.
+verification; it does not disable TLS. SASL mechanism names are case-sensitive:
+use `SCRAM-SHA-512` or `PLAIN`.
 
 ### Credential Storage (Recommended)
 
