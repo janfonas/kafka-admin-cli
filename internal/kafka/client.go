@@ -35,27 +35,21 @@ type Client struct {
 	hooks       *brokerConnect // Store hooks for real client
 }
 
-// brokerConnect is a callback that is invoked when a connection to a broker is established.
-// It is used to handle connection errors and close the client if necessary.
+// brokerConnect reports the first connection attempt without changing retry or failover behavior.
 type brokerConnect struct {
-	once    sync.Once
-	rClient *kgo.Client
-	quiet   bool
+	once  sync.Once
+	quiet bool
 }
 
-// OnBrokerConnect is invoked when a connection to a broker is established.
-// It is used to handle connection errors and close the client if necessary.
+// OnBrokerConnect writes connection diagnostics to stderr unless quiet mode is enabled.
 func (bc *brokerConnect) OnBrokerConnect(meta kgo.BrokerMetadata, dialDur time.Duration, conn net.Conn, err error) {
 	bc.once.Do(func() {
 		if err != nil {
 			if !bc.quiet {
-				fmt.Printf("Error establishing connection to broker %s: %v\n", meta.Host, err)
-			}
-			if bc.rClient != nil {
-				bc.rClient.Close()
+				fmt.Fprintf(os.Stderr, "Error establishing connection to broker %s: %v\n", meta.Host, err)
 			}
 		} else if !bc.quiet {
-			fmt.Printf("Successfully connected to broker %s (took %v)\n", meta.Host, dialDur)
+			fmt.Fprintf(os.Stderr, "Successfully connected to broker %s (took %v)\n", meta.Host, dialDur)
 		}
 	})
 }
@@ -70,8 +64,7 @@ type clientOptions struct {
 	quiet bool
 }
 
-// WithQuiet suppresses connection status messages on stdout.
-// Useful when output will be piped to tools like yq or jq.
+// WithQuiet suppresses connection diagnostics on stderr.
 func WithQuiet() ClientOption {
 	return func(o *clientOptions) {
 		o.quiet = true
@@ -155,9 +148,6 @@ func NewClient(brokers []string, username, password, caCertPath, saslMechanism s
 	if err != nil {
 		return nil, fmt.Errorf("failed to create Kafka client: %w", err)
 	}
-
-	// Set the client reference in the hook
-	bc.rClient = client
 
 	// Create the admin client with the concrete kgo.Client
 	adminClient := kadm.NewClient(client)

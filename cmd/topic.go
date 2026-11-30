@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -10,7 +9,7 @@ import (
 )
 
 func runTopicList(cmd *cobra.Command, args []string) error {
-	ctx := context.Background()
+	ctx := cmd.Context()
 	outputFormat, _ := cmd.Flags().GetString("output")
 	apiVersion, err := readStrimziAPIVersion(cmd, outputFormat)
 	if err != nil {
@@ -48,6 +47,9 @@ func runTopicList(cmd *cobra.Command, args []string) error {
 		for _, name := range names {
 			details, err := client.GetTopic(ctx, name)
 			if err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
 				fmt.Fprintf(cmd.ErrOrStderr(), "Warning: skipping topic %s: %v\n", name, err)
 				continue
 			}
@@ -192,7 +194,7 @@ func runTopicGet(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("topic name is required")
 	}
 
-	ctx := context.Background()
+	ctx := cmd.Context()
 	topic := args[0]
 	outputFormat, _ := cmd.Flags().GetString("output")
 	apiVersion, err := readStrimziAPIVersion(cmd, outputFormat)

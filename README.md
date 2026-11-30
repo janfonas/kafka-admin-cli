@@ -95,8 +95,9 @@ kac get consumergroups
 - **json** (ACL commands only) — a versioned `KafkaACLExport` document with every
   ACL binding exactly as the broker reports it
 
-When using a structured output format (e.g. `strimzi` or `json`), connection status messages
-are suppressed so output can be safely piped to tools like `yq`, `jq`, or `kubectl apply`.
+Connection status messages go to stderr, keeping stdout clean in every output format.
+When using a structured output format (e.g. `strimzi` or `json`), these messages
+remain suppressed so output can be safely piped to tools like `yq`, `jq`, or `kubectl apply`.
 ACL commands reject unknown `--output` values instead of falling back to the table.
 
 ### Error Handling
@@ -112,6 +113,18 @@ A timed-out or rejected request therefore never looks like an empty result.
 Command failures are written to stderr and exit with status 1, including topic
 and ACL mutations, consumer-group operations, and invalid arguments. Successful
 commands exit with status 0.
+
+Failed connections to individual brokers do not shut down the client; other
+configured seed brokers remain available for failover.
+
+Ctrl-C or SIGTERM cancels in-flight Kafka operations and reports cancellation
+as a command failure. A second signal forces termination if an operation does
+not respond to cancellation. Cancellation does not roll back mutations already
+accepted by a broker; verify cluster state before retrying.
+
+Cancellation is separate from timeouts: ACL requests retain their 10-second
+deadline and shell completion retains its 5-second deadline. There is currently
+no command-wide timeout flag.
 
 ### Shell Completion
 Dynamic shell completion for bash, zsh, fish, and PowerShell. Tab-complete topic
@@ -139,6 +152,11 @@ kac completion powershell | Out-String | Invoke-Expression
 - SASL/PLAIN
 - TLS with custom CA certificates
 - TLS with self-signed certificates
+
+All connections currently require TLS and SASL credentials. Plaintext listeners,
+unauthenticated connections, SASL/SCRAM-SHA-256, and mutual TLS (client certificate)
+authentication are not supported. `--insecure` skips server certificate
+verification; it does not disable TLS.
 
 ### Credential Storage (Recommended)
 

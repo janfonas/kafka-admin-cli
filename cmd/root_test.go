@@ -2,12 +2,17 @@ package cmd
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/janfonas/kafka-admin-cli/internal/credentials"
 	"github.com/spf13/cobra"
@@ -169,6 +174,77 @@ func TestCommandExitStatus(t *testing.T) {
 			}
 			if stdout.Len() != 0 || !strings.Contains(stderr.String(), testcase.want) || strings.Count(stderr.String(), "\n") != 1 {
 				t.Fatalf("expected one error on stderr only, got stdout=%q stderr=%q", stdout.String(), stderr.String())
+			}
+		})
+	}
+}
+
+func TestCommandCancellation(t *testing.T) {
+	if os.Getenv("KAC_TEST_SIGNAL_PROCESS") == "1" {
+		keyring.MockInit()
+		rootCmd = NewRootCmd()
+		initCommands()
+		rootCmd.SetArgs(os.Args[3:])
+		Execute()
+		os.Exit(0)
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("sending interrupt signals to a child process is not supported on Windows")
+	}
+	for _, tt := range []struct {
+		name   string
+		args   []string
+		signal os.Signal
+	}{
+		{name: "list topics interrupt", args: []string{"get", "topics"}, signal: os.Interrupt},
+		{name: "get topic interrupt", args: []string{"get", "topic", "events"}, signal: os.Interrupt},
+		{name: "list topics terminate", args: []string{"get", "topics", "-o", "strimzi"}, signal: syscall.SIGTERM},
+		{name: "get topic terminate", args: []string{"get", "topic", "events", "-o", "strimzi"}, signal: syscall.SIGTERM},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer listener.Close()
+			if err := listener.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			args := []string{"-test.run=^TestCommandCancellation$", "--",
+				"--brokers=" + listener.Addr().String(), "--username=test", "--password=test", "--insecure",
+			}
+			process := exec.CommandContext(ctx, os.Args[0], append(args, tt.args...)...)
+			process.Env = append(os.Environ(), "KAC_TEST_SIGNAL_PROCESS=1", "HOME="+t.TempDir())
+			var stdout, stderr bytes.Buffer
+			process.Stdout, process.Stderr = &stdout, &stderr
+			if err := process.Start(); err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if process.ProcessState == nil {
+					process.Process.Kill()
+					process.Wait()
+				}
+			}()
+
+			// A stalled TLS handshake keeps a real Kafka request in flight.
+			conn, err := listener.Accept()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			if err := process.Process.Signal(tt.signal); err != nil {
+				t.Fatal(err)
+			}
+			err = process.Wait()
+			var exitError *exec.ExitError
+			if !errors.As(err, &exitError) || exitError.ExitCode() != 1 {
+				t.Fatalf("expected graceful exit 1, got %v; stderr=%q", err, stderr.String())
+			}
+			if stdout.Len() != 0 || !strings.Contains(stderr.String(), context.Canceled.Error()) {
+				t.Fatalf("expected cancellation on stderr only, got stdout=%q stderr=%q", stdout.String(), stderr.String())
 			}
 		})
 	}

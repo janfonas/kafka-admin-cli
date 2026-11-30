@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/signal"
 	"syscall"
 
 	"github.com/janfonas/kafka-admin-cli/internal/credentials"
@@ -167,7 +169,18 @@ func loadCredentialsFromProfile(cmd *cobra.Command) error {
 }
 
 func Execute() {
-	if err := rootCmd.Execute(); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	// A second signal can force termination if an operation does not honor cancellation.
+	stopReset := context.AfterFunc(ctx, stop)
+	defer stopReset()
+
+	err := rootCmd.ExecuteContext(ctx)
+	if err == nil {
+		err = ctx.Err()
+	}
+	stop()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

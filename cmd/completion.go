@@ -82,7 +82,7 @@ func completeTopicNames(cmd *cobra.Command, args []string, toComplete string) ([
 	}
 	defer client.Close()
 
-	ctx, cancel := context.WithTimeout(context.Background(), completionTimeout)
+	ctx, cancel := context.WithTimeout(cmd.Context(), completionTimeout)
 	defer cancel()
 
 	topics, err := client.ListTopics(ctx)
@@ -111,7 +111,7 @@ func completeConsumerGroupIDs(cmd *cobra.Command, args []string, toComplete stri
 	}
 	defer client.Close()
 
-	ctx, cancel := context.WithTimeout(context.Background(), completionTimeout)
+	ctx, cancel := context.WithTimeout(cmd.Context(), completionTimeout)
 	defer cancel()
 
 	groups, err := client.ListConsumerGroups(ctx)
@@ -146,7 +146,7 @@ func completeSetOffsetsArgs(cmd *cobra.Command, args []string, toComplete string
 		}
 		defer client.Close()
 
-		ctx, cancel := context.WithTimeout(context.Background(), completionTimeout)
+		ctx, cancel := context.WithTimeout(cmd.Context(), completionTimeout)
 		defer cancel()
 
 		details, err := client.GetTopic(ctx, args[1])
@@ -281,7 +281,7 @@ func completeACLResourceNames() func(cmd *cobra.Command, args []string, toComple
 		}
 		defer client.Close()
 
-		ctx, cancel := context.WithTimeout(context.Background(), completionTimeout)
+		ctx, cancel := context.WithTimeout(cmd.Context(), completionTimeout)
 		defer cancel()
 
 		switch resTypeInt {
