@@ -104,6 +104,42 @@ func TestProfileFlagPrecedence(t *testing.T) {
 	}
 }
 
+func TestClientUsesResolvedProfileFlags(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "stored CA", want: "failed to read CA certificate"},
+		{name: "cleared CA", args: []string{"--ca-cert="}, want: "context canceled"},
+		{name: "cleared username", args: []string{"--username="}, want: "username is required"},
+		{name: "cleared password", args: []string{"--password="}, want: "password is required"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			command := isolatedRootCommand(t)
+			if err := credentials.Store("review", &credentials.Profile{
+				Brokers: "127.0.0.1:9093", Username: "test-user", Password: "synthetic",
+				SASLMechanism: "PLAIN", CACertPath: filepath.Join(t.TempDir(), "missing.pem"),
+			}); err != nil {
+				t.Fatal(err)
+			}
+			args := append([]string{"--profile=review"}, tt.args...)
+			command.SetArgs(append(args, "get", "topics", "-o", "strimzi"))
+			var output bytes.Buffer
+			command.SetOut(&output)
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			err := command.ExecuteContext(ctx)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("expected %q, got %v", tt.want, err)
+			}
+			if output.Len() != 0 {
+				t.Fatalf("failed command emitted output: %q", output.String())
+			}
+		})
+	}
+}
+
 func TestMissingProfile(t *testing.T) {
 	for _, explicit := range []bool{false, true} {
 		command := isolatedRootCommand(t)

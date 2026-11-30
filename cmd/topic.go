@@ -16,21 +16,7 @@ func runTopicList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Get password if not provided
-	if promptPassword {
-		var err error
-		password, err = getPassword()
-		if err != nil {
-			return err
-		}
-	}
-
-	// Create Kafka client (suppress status messages for structured output)
-	var clientOpts []kafka.ClientOption
-	if outputFormat != outputTable {
-		clientOpts = append(clientOpts, kafka.WithQuiet())
-	}
-	client, err := kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure, clientOpts...)
+	client, err := newClientFromFlags(cmd)
 	if err != nil {
 		return err
 	}
@@ -80,17 +66,7 @@ func runTopicCreate(cmd *cobra.Command, args []string) error {
 	partitions, _ := cmd.Flags().GetInt("partitions")
 	replicationFactor, _ := cmd.Flags().GetInt("replication-factor")
 
-	// Get password if not provided
-	if promptPassword {
-		var err error
-		password, err = getPassword()
-		if err != nil {
-			return err
-		}
-	}
-
-	// Create Kafka client
-	client, err := kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure)
+	client, err := newClientFromFlags(cmd)
 	if err != nil {
 		return err
 	}
@@ -114,17 +90,7 @@ func runTopicDelete(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
 	topic := args[0]
 
-	// Get password if not provided
-	if promptPassword {
-		var err error
-		password, err = getPassword()
-		if err != nil {
-			return err
-		}
-	}
-
-	// Create Kafka client
-	client, err := kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure)
+	client, err := newClientFromFlags(cmd)
 	if err != nil {
 		return err
 	}
@@ -163,17 +129,7 @@ func runTopicModify(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("at least one config parameter is required")
 	}
 
-	// Get password if not provided
-	if promptPassword {
-		var err error
-		password, err = getPassword()
-		if err != nil {
-			return err
-		}
-	}
-
-	// Create Kafka client
-	client, err := kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure)
+	client, err := newClientFromFlags(cmd)
 	if err != nil {
 		return err
 	}
@@ -202,21 +158,7 @@ func runTopicGet(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Get password if not provided
-	if promptPassword {
-		var err error
-		password, err = getPassword()
-		if err != nil {
-			return err
-		}
-	}
-
-	// Create Kafka client (suppress status messages for structured output)
-	var clientOpts []kafka.ClientOption
-	if outputFormat != outputTable {
-		clientOpts = append(clientOpts, kafka.WithQuiet())
-	}
-	client, err := kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure, clientOpts...)
+	client, err := newClientFromFlags(cmd)
 	if err != nil {
 		return err
 	}

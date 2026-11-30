@@ -3,26 +3,14 @@ package cmd
 import (
 	"fmt"
 	"strconv"
-	"strings"
 
-	"github.com/janfonas/kafka-admin-cli/internal/kafka"
 	"github.com/spf13/cobra"
 )
 
 func runConsumerGroupList(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
 
-	// Get password if not provided
-	if promptPassword {
-		var err error
-		password, err = getPassword()
-		if err != nil {
-			return err
-		}
-	}
-
-	// Create Kafka client
-	client, err := kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure)
+	client, err := newClientFromFlags(cmd)
 	if err != nil {
 		return err
 	}
@@ -49,17 +37,7 @@ func runConsumerGroupGet(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
 	groupID := args[0]
 
-	// Get password if not provided
-	if promptPassword {
-		var err error
-		password, err = getPassword()
-		if err != nil {
-			return err
-		}
-	}
-
-	// Create Kafka client
-	client, err := kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure)
+	client, err := newClientFromFlags(cmd)
 	if err != nil {
 		return err
 	}
@@ -128,17 +106,7 @@ func runConsumerGroupSetOffsets(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("invalid offset: %w", err)
 	}
 
-	// Get password if not provided
-	if promptPassword {
-		var err error
-		password, err = getPassword()
-		if err != nil {
-			return err
-		}
-	}
-
-	// Create Kafka client
-	client, err := kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure)
+	client, err := newClientFromFlags(cmd)
 	if err != nil {
 		return err
 	}
@@ -162,17 +130,7 @@ func runConsumerGroupDelete(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
 	groupID := args[0]
 
-	// Get password if not provided
-	if promptPassword {
-		var err error
-		password, err = getPassword()
-		if err != nil {
-			return err
-		}
-	}
-
-	// Create Kafka client
-	client, err := kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure)
+	client, err := newClientFromFlags(cmd)
 	if err != nil {
 		return err
 	}

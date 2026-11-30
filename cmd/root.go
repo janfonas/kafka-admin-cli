@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/janfonas/kafka-admin-cli/internal/credentials"
+	"github.com/janfonas/kafka-admin-cli/internal/kafka"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -166,6 +168,20 @@ func loadCredentialsFromProfile(cmd *cobra.Command) error {
 	}
 
 	return nil
+}
+
+func newClientFromFlags(cmd *cobra.Command) (*kafka.Client, error) {
+	var opts []kafka.ClientOption
+	if cmd.Flags().Lookup("output") != nil {
+		output, err := cmd.Flags().GetString("output")
+		if err != nil {
+			return nil, err
+		}
+		if output != outputTable {
+			opts = append(opts, kafka.WithQuiet())
+		}
+	}
+	return kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure, opts...)
 }
 
 func Execute() {

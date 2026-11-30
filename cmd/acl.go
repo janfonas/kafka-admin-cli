@@ -2,9 +2,7 @@ package cmd
 
 import (
 	"fmt"
-	"strings"
 
-	"github.com/janfonas/kafka-admin-cli/internal/kafka"
 	"github.com/spf13/cobra"
 )
 
@@ -19,21 +17,7 @@ func runACLList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Get password if not provided
-	if promptPassword {
-		var err error
-		password, err = getPassword()
-		if err != nil {
-			return err
-		}
-	}
-
-	// Create Kafka client (suppress status messages for structured output)
-	var clientOpts []kafka.ClientOption
-	if outputFormat != outputTable {
-		clientOpts = append(clientOpts, kafka.WithQuiet())
-	}
-	client, err := kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure, clientOpts...)
+	client, err := newClientFromFlags(cmd)
 	if err != nil {
 		return err
 	}
@@ -73,17 +57,7 @@ func runACLCreate(cmd *cobra.Command, args []string) error {
 	operation, _ := cmd.Flags().GetString("operation")
 	permission, _ := cmd.Flags().GetString("permission")
 
-	// Get password if not provided
-	if promptPassword {
-		var err error
-		password, err = getPassword()
-		if err != nil {
-			return err
-		}
-	}
-
-	// Create Kafka client
-	client, err := kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure)
+	client, err := newClientFromFlags(cmd)
 	if err != nil {
 		return err
 	}
@@ -110,17 +84,7 @@ func runACLDelete(cmd *cobra.Command, args []string) error {
 	operation, _ := cmd.Flags().GetString("operation")
 	permission, _ := cmd.Flags().GetString("permission")
 
-	// Get password if not provided
-	if promptPassword {
-		var err error
-		password, err = getPassword()
-		if err != nil {
-			return err
-		}
-	}
-
-	// Create Kafka client
-	client, err := kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure)
+	client, err := newClientFromFlags(cmd)
 	if err != nil {
 		return err
 	}
@@ -148,17 +112,7 @@ func runACLModify(cmd *cobra.Command, args []string) error {
 	permission, _ := cmd.Flags().GetString("permission")
 	newPermission, _ := cmd.Flags().GetString("new-permission")
 
-	// Get password if not provided
-	if promptPassword {
-		var err error
-		password, err = getPassword()
-		if err != nil {
-			return err
-		}
-	}
-
-	// Create Kafka client
-	client, err := kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure)
+	client, err := newClientFromFlags(cmd)
 	if err != nil {
 		return err
 	}
@@ -190,21 +144,7 @@ func runACLGet(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Get password if not provided
-	if promptPassword {
-		var err error
-		password, err = getPassword()
-		if err != nil {
-			return err
-		}
-	}
-
-	// Create Kafka client (suppress status messages for structured output)
-	var clientOpts []kafka.ClientOption
-	if outputFormat != outputTable {
-		clientOpts = append(clientOpts, kafka.WithQuiet())
-	}
-	client, err := kafka.NewClient(strings.Split(brokers, ","), username, password, caCertPath, saslMechanism, insecure, clientOpts...)
+	client, err := newClientFromFlags(cmd)
 	if err != nil {
 		return err
 	}
