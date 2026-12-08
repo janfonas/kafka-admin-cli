@@ -44,6 +44,62 @@ func TestTopicErrorHandling(t *testing.T) {
 	}
 }
 
+func TestGetTopicErrorHints(t *testing.T) {
+	tests := []struct {
+		name     string
+		code     int16
+		want     error
+		hint     string
+		noHintOf string
+	}{
+		{
+			name: "unknown topic",
+			code: kerr.UnknownTopicOrPartition.Code,
+			want: kerr.UnknownTopicOrPartition,
+			hint: "the topic does not exist",
+		},
+		{
+			name: "authorization failed is ambiguous",
+			code: kerr.TopicAuthorizationFailed.Code,
+			want: kerr.TopicAuthorizationFailed,
+			hint: "the topic may not exist, or the authenticated user lacks permission on it",
+		},
+		{
+			name:     "other errors get no hint",
+			code:     kerr.LeaderNotAvailable.Code,
+			want:     kerr.LeaderNotAvailable,
+			noHintOf: "topic",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			name := "missing"
+			client := NewClientWithMock(newMockClient(&kmsg.MetadataResponse{
+				Topics: []kmsg.MetadataResponseTopic{{Topic: &name, ErrorCode: tt.code}},
+			}))
+
+			details, err := client.GetTopic(context.Background(), name)
+			if err == nil || details != nil {
+				t.Fatalf("expected failure without details, got %+v, %v", details, err)
+			}
+			if !errors.Is(err, tt.want) {
+				t.Errorf("expected wrapped %v, got %v", tt.want, err)
+			}
+			prefix := `failed to get topic "missing" metadata (error code `
+			if !strings.HasPrefix(err.Error(), prefix) {
+				t.Errorf("expected prefix %q, got %q", prefix, err)
+			}
+			if tt.hint != "" && !strings.Contains(err.Error(), "; "+tt.hint) {
+				t.Errorf("expected hint %q, got %q", tt.hint, err)
+			}
+			if tt.noHintOf != "" && strings.Contains(err.Error(), "; the "+tt.noHintOf) {
+				t.Errorf("expected no topic hint, got %q", err)
+			}
+		})
+	}
+}
+
 func TestModifyTopic(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -70,7 +126,7 @@ func TestModifyTopic(t *testing.T) {
 			},
 			errorCode: 3,
 			wantError: true,
-			errorMsg:  `failed to modify topic "nonexistent-topic" config (error code 3)`,
+			errorMsg:  `failed to modify topic "nonexistent-topic" config (error code 3; the topic does not exist)`,
 		},
 		{
 			name:  "invalid topic name",

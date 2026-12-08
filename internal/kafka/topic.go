@@ -53,7 +53,7 @@ func (c *Client) DeleteTopic(ctx context.Context, topic string) error {
 	}
 	// Response field is always resp.Topics regardless of request version
 	if len(resp.Topics) > 0 && resp.Topics[0].ErrorCode != 0 {
-		return requestError(fmt.Sprintf("delete topic %q", topic), resp.Topics[0].ErrorCode, resp.Topics[0].ErrorMessage)
+		return topicError(fmt.Sprintf("delete topic %q", topic), resp.Topics[0].ErrorCode, resp.Topics[0].ErrorMessage)
 	}
 	return nil
 }
@@ -83,7 +83,7 @@ func (c *Client) ModifyTopic(ctx context.Context, topic string, config map[strin
 	}
 
 	if len(resp.Resources) > 0 && resp.Resources[0].ErrorCode != 0 {
-		return requestError(fmt.Sprintf("modify topic %q config", topic), resp.Resources[0].ErrorCode, resp.Resources[0].ErrorMessage)
+		return topicError(fmt.Sprintf("modify topic %q config", topic), resp.Resources[0].ErrorCode, resp.Resources[0].ErrorMessage)
 	}
 
 	return nil
@@ -107,7 +107,7 @@ func (c *Client) GetTopic(ctx context.Context, topic string) (*TopicDetails, err
 	}
 
 	if resp.Topics[0].ErrorCode != 0 {
-		return nil, requestError(fmt.Sprintf("get topic %q metadata", topic), resp.Topics[0].ErrorCode, nil)
+		return nil, topicError(fmt.Sprintf("get topic %q metadata", topic), resp.Topics[0].ErrorCode, nil)
 	}
 
 	// Get topic configuration
@@ -125,7 +125,7 @@ func (c *Client) GetTopic(ctx context.Context, topic string) (*TopicDetails, err
 	config := make(map[string]string)
 	if len(configResp.Resources) > 0 {
 		if code := configResp.Resources[0].ErrorCode; code != 0 {
-			return nil, requestError(fmt.Sprintf("get topic %q config", topic), code, configResp.Resources[0].ErrorMessage)
+			return nil, topicError(fmt.Sprintf("get topic %q config", topic), code, configResp.Resources[0].ErrorMessage)
 		}
 		for _, entry := range configResp.Resources[0].Configs {
 			if !entry.IsDefault {

@@ -25,6 +25,20 @@ func aclError(operation string, code int16, brokerMessage *string) error {
 	return kafkaError(operation, code, brokerMessage, hint)
 }
 
+// topicError is requestError with hints for operations on an existing topic.
+// Brokers answer TOPIC_AUTHORIZATION_FAILED for topics the user may not
+// describe whether or not they exist, so that case cannot be narrowed further.
+func topicError(operation string, code int16, brokerMessage *string) error {
+	hint := ""
+	switch err := kerr.ErrorForCode(code); {
+	case errors.Is(err, kerr.UnknownTopicOrPartition):
+		hint = "the topic does not exist"
+	case errors.Is(err, kerr.TopicAuthorizationFailed):
+		hint = "the topic may not exist, or the authenticated user lacks permission on it; Kafka does not reveal which"
+	}
+	return kafkaError(operation, code, brokerMessage, hint)
+}
+
 func kafkaError(operation string, code int16, brokerMessage *string, hint string) error {
 	detail := fmt.Sprintf("error code %d", code)
 	if brokerMessage != nil && *brokerMessage != "" {
