@@ -13,11 +13,27 @@ env:
   GOWORK: 'off'
 
 jobs:
+  main-ci:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Require successful main CI for the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0] | {head_sha, conclusion, html_url}')
+          echo "$run"
+          if ! jq -e --arg sha "$GITHUB_SHA" '.head_sha == $sha and .conclusion == "success"' <<< "$run"; then
+            echo "::error::No successful main push CI for $GITHUB_SHA. Rerun after main CI passes."
+            exit 1
+          fi
+
   checks:
     uses: ./.github/workflows/ci.yml
 
   goreleaser:
-    needs: checks
+    needs: [main-ci, checks]
     runs-on: ubuntu-latest
     permissions:
       contents: write
