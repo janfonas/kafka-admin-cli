@@ -193,6 +193,11 @@ kac logout
 kac logout --profile prod
 ```
 
+`kac profile list` and shell completion discover profiles from the OS keyring.
+If the keyring returns an incomplete list or cannot list entries, `kac` also
+checks names saved in `~/.kac/profiles.json`, the active profile, and common
+profile names. Only profiles that can be read from the keyring are shown.
+
 **Security Features:**
 - Credentials are encrypted by your OS (macOS Keychain, Linux Secret Service, Windows Credential Manager)
 - No plaintext passwords in files or command history

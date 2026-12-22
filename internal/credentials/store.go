@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/zalando/go-keyring"
 )
@@ -126,23 +127,27 @@ type ProfileInfo struct {
 	IsActive      bool   `json:"is_active"`
 }
 
-// List returns information about all stored profiles
-// Note: go-keyring doesn't provide a native list function, so we need to track profiles separately
+// List returns metadata for profiles that can be loaded from the keyring.
 func List() ([]ProfileInfo, error) {
-	// Try common profile names first
-	commonNames := []string{"default", "dev", "staging", "prod", "production", "test", "local"}
-	var profiles []ProfileInfo
+	return listProfiles(keyring.ListUsers)
+}
+
+func listProfiles(listUsers func(string) ([]string, error)) ([]ProfileInfo, error) {
+	// Keep the existing order and fallbacks: enumeration can miss entries
+	// (for example, macOS only lists the default keychain).
+	names, _ := getTrackedProfiles()
+	names = append(names, "default", "dev", "staging", "prod", "production", "test", "local")
 	activeProfile := GetActiveProfile()
-
-	// Check for profiles in a tracking file
-	trackedProfiles, err := getTrackedProfiles()
-	if err == nil && len(trackedProfiles) > 0 {
-		commonNames = append(trackedProfiles, commonNames...)
+	if discovered, err := listUsers(serviceName); err == nil {
+		slices.Sort(discovered)
+		names = append(names, discovered...)
 	}
+	names = append(names, activeProfile)
 
+	var profiles []ProfileInfo
 	seen := make(map[string]bool)
-	for _, name := range commonNames {
-		if seen[name] {
+	for _, name := range names {
+		if name == "" || seen[name] {
 			continue
 		}
 		seen[name] = true
