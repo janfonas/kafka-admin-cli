@@ -51,6 +51,34 @@ func isolatedRootCommand(t *testing.T) *cobra.Command {
 	return rootCmd
 }
 
+func TestUntrackedProfileCompletion(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"profile", "switch", "ci-disc"}, "ci-discovery\tunused.invalid:9093"},
+		{[]string{"--profile", "ci-disc"}, "ci-discovery"},
+		{[]string{"logout", "--profile", "ci-disc"}, "ci-discovery\tunused.invalid:9093"},
+	} {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			root := isolatedRootCommand(t)
+			t.Setenv("USERPROFILE", os.Getenv("HOME"))
+			for _, name := range []string{"ci-discovery", "other"} {
+				if err := credentials.Store(name, &credentials.Profile{Brokers: "unused.invalid:9093", Password: "synthetic"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.Remove(filepath.Join(os.Getenv("HOME"), ".kac", "profiles.json")); err != nil {
+				t.Fatal(err)
+			}
+			output, err := executeCommand(root, append([]string{"__complete"}, tc.args...)...)
+			if err != nil || !strings.HasPrefix(output, tc.want+"\n:") || strings.Contains(output, "synthetic") {
+				t.Fatalf("unexpected completion: %q, %v", output, err)
+			}
+		})
+	}
+}
+
 func TestProfileFlagPrecedence(t *testing.T) {
 	for _, testcase := range []struct {
 		name     string

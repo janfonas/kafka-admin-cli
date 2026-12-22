@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -106,6 +107,80 @@ func TestProfileSelectionSurvivesUnrelatedChanges(t *testing.T) {
 	listed, err := List()
 	if err != nil || len(listed) != 1 || listed[0].Name != "selected" || !listed[0].IsActive {
 		t.Fatalf("expected only the selected profile, got %v, %v", listed, err)
+	}
+}
+
+func TestListDiscoversUntrackedProfiles(t *testing.T) {
+	isolateStore(t)
+	const data = `{"brokers":"unused.invalid:9093","username":"alice","password":"synthetic"}`
+	for _, name := range []string{"zulu", "alpha", "default"} {
+		if err := keyring.Set(serviceName, name, data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := keyring.Set(serviceName, "broken", "{"); err != nil {
+		t.Fatal(err)
+	}
+	if err := keyring.Set("other-service", "unrelated", data); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveTrackedProfiles([]string{"missing", "default", "default"}); err != nil {
+		t.Fatal(err)
+	}
+	check := func() {
+		t.Helper()
+		got, err := List()
+		if err != nil || len(got) != 3 || got[0].Name != "default" || !got[0].IsActive || got[1].Name != "alpha" || got[2].Name != "zulu" {
+			t.Fatalf("unexpected discovered profiles: %v, %v", got, err)
+		}
+	}
+	check()
+	path := filepath.Join(os.Getenv("HOME"), configDirName, "profiles.json")
+	if err := os.WriteFile(path, []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check()
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	check()
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("listing recreated the tracking file: %v", err)
+	}
+}
+
+func TestListFallsBackWhenEnumerationIsIncomplete(t *testing.T) {
+	isolateStore(t)
+	for _, name := range []string{"custom", "dev", "selected"} {
+		if err := Store(name, &Profile{Brokers: "unused.invalid:9093"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := SetActiveProfile("selected"); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveTrackedProfiles([]string{"custom", "stale"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name  string
+		users []string
+		err   error
+	}{
+		{"unavailable", nil, errors.New("cannot enumerate")},
+		{"empty", nil, nil},
+		{"partial", []string{"", "dev", "dev"}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := listProfiles(func(string) ([]string, error) { return tc.users, tc.err })
+			var names []string
+			for _, profile := range got {
+				names = append(names, profile.Name)
+			}
+			if err != nil || !slices.Equal(names, []string{"custom", "dev", "selected"}) || !got[2].IsActive {
+				t.Fatalf("unexpected fallback profiles: %v, %v", got, err)
+			}
+		})
 	}
 }
 
