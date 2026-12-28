@@ -539,8 +539,10 @@ The build script (`build.sh`) provides:
 CI runs race-enabled tests, `go vet`, and `govulncheck` on Go 1.26.12 and 1.27.5.
 It also builds all six release targets (Linux, macOS, and Windows on amd64 and
 arm64) using Go 1.27.5 with CGO disabled and scans every resulting binary.
-CI also tests profile discovery against native keyrings on Linux, macOS and
-Windows. Wait for the `main` push CI run to pass before tagging that commit.
+Pull requests, `main` pushes and manual CI runs test profile discovery against
+native keyrings on Linux, macOS and Windows. Daily CI runs the Linux and Windows
+integration tests and still builds and scans binaries for all three platforms.
+Wait for the `main` push CI run to pass before tagging that commit.
 The release workflow verifies that exact commit's successful `main` run,
 repeats the Go checks and snapshot builds, and scans the release binaries
 before publishing. If a tag was pushed early, rerun the failed release jobs
