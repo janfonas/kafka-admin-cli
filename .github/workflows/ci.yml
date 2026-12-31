@@ -73,6 +73,9 @@ jobs:
             exec dbus-run-session -- bash .github/test-profile-discovery.sh
           fi
           bash .github/test-profile-discovery.sh
+      - name: Record the Git tree tested on macOS
+        if: runner.os == 'macOS' && github.event_name == 'pull_request'
+        run: echo "::notice::macOS profile discovery passed for tree $(git rev-parse 'HEAD^{tree}')"
 
   release-build:
     runs-on: ubuntu-latest

@@ -542,11 +542,17 @@ arm64) using Go 1.27.5 with CGO disabled and scans every resulting binary.
 Pull requests, `main` pushes and manual CI runs test profile discovery against
 native keyrings on Linux, macOS and Windows. Daily CI runs the Linux and Windows
 integration tests and still builds and scans binaries for all three platforms.
-Wait for the `main` push CI run to pass before tagging that commit.
-The release workflow verifies that exact commit's successful `main` run,
-repeats the Go checks and snapshot builds, and scans the release binaries
-before publishing. If a tag was pushed early, rerun the failed release jobs
-after `main` CI passes.
+Wait for `main` push CI to finish before tagging. The release workflow checks
+that exact commit and repeats the Go checks, snapshot builds and binary scans.
+If GitHub confirms that only the Mac runner could not be allocated, the release
+can reuse a successful macOS test from the merged same-repository PR for the
+identical Git tree. A test failure or missing evidence blocks publication.
+
+To run the native Keychain test locally, log into a dedicated macOS test account
+named `kac-test` with an unlocked, disposable login keychain. From the repository
+root run `bash .github/test-profile-discovery.sh --local-macos`. The script uses
+a temporary home for `kac` settings, but macOS still uses that account's real
+keychain. Local results are diagnostic and do not authorize publication.
 
 ### Automated Maintenance
 
